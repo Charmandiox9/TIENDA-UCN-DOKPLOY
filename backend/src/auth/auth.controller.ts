@@ -10,6 +10,7 @@ import {
   UseGuards,
   Req,
   Res,
+  Query,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { ConfigService } from '@nestjs/config';
@@ -127,6 +128,16 @@ export class AuthController {
   @Roles('admin')
   listarUsuariosAdmin() {
     return this.authService.listarUsuarios();
+  }
+
+  @Get('admin/usuarios/paginado')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin')
+  listarUsuariosAdminPaginado(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.authService.listarUsuariosPaginado(page, limit);
   }
 
   @Patch('admin/usuarios/:uid/rol')

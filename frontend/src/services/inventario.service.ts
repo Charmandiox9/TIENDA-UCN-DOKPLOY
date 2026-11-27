@@ -1,4 +1,5 @@
 import { api } from './api';
+import type { PaginatedResponse } from './pagination';
 
 export type EstadoInventario = 'CRITICO' | 'BAJO' | 'NORMAL' | 'ALTO';
 
@@ -66,6 +67,15 @@ export type ActualizarProductoPayload = Partial<Omit<NuevoProductoPayload, 'codi
 
 export async function listarInventario(): Promise<ItemInventario[]> {
     const { data } = await api.get<ItemInventario[]>('/productos/admin/inventario');
+    return data;
+}
+
+export async function listarInventarioPagina(
+    page: number,
+    limit: number,
+    filters: { search?: string; categoria?: string; estado?: string } = {},
+): Promise<PaginatedResponse<ItemInventario>> {
+    const { data } = await api.get<PaginatedResponse<ItemInventario>>('/productos/admin/inventario/paginado', { params: { page, limit, ...filters } });
     return data;
 }
 

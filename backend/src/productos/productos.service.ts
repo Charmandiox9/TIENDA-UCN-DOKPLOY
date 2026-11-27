@@ -9,6 +9,7 @@ import { Repository } from 'typeorm';
 import { Categoria } from './categoria.entity';
 import { Producto } from './producto.entity';
 import { VarianteProducto } from './variante-producto.entity';
+import { paginate } from '../common/pagination';
 import {
   ActualizarProductoDto,
   ActualizarVarianteDto,
@@ -151,6 +152,47 @@ export class ProductosService {
     }
 
     return items;
+  }
+
+  async listarInventarioPaginado(
+    page?: string,
+    limit?: string,
+    search = '',
+    categoria = '',
+    estado = '',
+  ) {
+    const items = await this.listarInventario();
+    const grupos = new Map<string, ItemInventario[]>();
+    for (const item of items) {
+      const variantes = grupos.get(item.codigoProducto) ?? [];
+      variantes.push(item);
+      grupos.set(item.codigoProducto, variantes);
+    }
+    const termino = search.trim().toLocaleLowerCase('es-CL');
+    const filtrados = [...grupos.values()].filter((variantes) => {
+      const producto = variantes[0];
+      const stock = variantes.reduce((total, item) => total + item.stock, 0);
+      const grupoEstado = variantes.every((item) => item.stock === 0)
+        ? 'AGOTADO'
+        : variantes.some((item) => item.stock > 0 && item.estado === 'CRITICO')
+          ? 'CRITICO'
+          : variantes.some((item) => item.estado === 'BAJO')
+            ? 'BAJO'
+            : variantes.every((item) => item.estado === 'ALTO')
+              ? 'ALTO'
+              : 'NORMAL';
+      const coincideTexto = !termino || `${producto.nombre} ${variantes.map((item) => item.sku).join(' ')}`
+        .toLocaleLowerCase('es-CL').includes(termino);
+      return coincideTexto && (!categoria || producto.categoria === categoria)
+        && (!estado || grupoEstado === estado);
+    });
+    const pagina = paginate(filtrados, page, limit);
+    const resumen = {
+      stockTotal: items.reduce((total, item) => total + item.stock, 0),
+      valorInventario: items.reduce((total, item) => total + item.costoAdquisicion * item.stock, 0),
+      variantesCriticas: items.filter((item) => item.stock > 0 && item.estado === 'CRITICO').length,
+    };
+    return { ...pagina, items: pagina.items.flat(), summary: resumen };
   }
 
   async ajustarStock(sku: string, stock: number) {

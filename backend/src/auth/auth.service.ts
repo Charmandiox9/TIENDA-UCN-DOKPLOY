@@ -15,6 +15,7 @@ import { Usuario } from './usuario.entity';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { paginate } from '../common/pagination';
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -169,6 +170,10 @@ export class AuthService implements OnModuleInit {
         fechaRegistro,
       }),
     );
+  }
+
+  async listarUsuariosPaginado(page?: string, limit?: string) {
+    return paginate(await this.listarUsuarios(), page, limit);
   }
 
   async cambiarRolAdmin(uid: number, nuevoUid: number, esAdmin: boolean) {

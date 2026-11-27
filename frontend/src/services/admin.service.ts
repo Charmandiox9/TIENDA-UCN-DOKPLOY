@@ -1,4 +1,5 @@
 import { api } from './api';
+import type { PaginatedResponse } from './pagination';
 
 export interface AdminUsuario {
     uid: number;
@@ -11,6 +12,11 @@ export interface AdminUsuario {
 
 export async function listarUsuarios(): Promise<AdminUsuario[]> {
     const { data } = await api.get<AdminUsuario[]>('/auth/admin/usuarios');
+    return data;
+}
+
+export async function listarUsuariosPagina(page: number, limit: number): Promise<PaginatedResponse<AdminUsuario>> {
+    const { data } = await api.get<PaginatedResponse<AdminUsuario>>('/auth/admin/usuarios/paginado', { params: { page, limit } });
     return data;
 }
 

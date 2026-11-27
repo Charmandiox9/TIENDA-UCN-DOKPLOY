@@ -6,6 +6,7 @@ import {
   Patch,
   Post,
   UseGuards,
+  Query,
 } from '@nestjs/common';
 import { ProductosService } from './productos.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -28,6 +29,17 @@ export class ProductosAdminController {
   @Get('inventario')
   listarInventario() {
     return this.productosService.listarInventario();
+  }
+
+  @Get('inventario/paginado')
+  listarInventarioPaginado(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('search') search?: string,
+    @Query('categoria') categoria?: string,
+    @Query('estado') estado?: string,
+  ) {
+    return this.productosService.listarInventarioPaginado(page, limit, search, categoria, estado);
   }
 
   @Patch('inventario/:sku/stock')

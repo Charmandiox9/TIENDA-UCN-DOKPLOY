@@ -10,7 +10,7 @@ import {
     actualizarProducto,
     crearProducto,
     listarCategorias,
-    listarInventario,
+    listarInventarioPagina,
     type ActualizarProductoPayload,
     type CategoriaOpcion,
     type EstadoInventario,
@@ -18,6 +18,8 @@ import {
     type NuevoProductoPayload,
     type VariantePayload,
 } from '../services/inventario.service';
+import PaginationControls from '../components/PaginationControls';
+import type { PaginatedResponse } from '../services/pagination';
 import { exportarInventario } from '../services/export.service';
 
 const inputCls =
@@ -615,6 +617,9 @@ function ModalEditarVariante({ item, onCerrar, onGuardar }: ModalEditarVarianteP
 
 export default function InventarioTab() {
     const [items, setItems] = useState<ItemInventario[]>([]);
+    const [paginaInventario, setPaginaInventario] = useState<PaginatedResponse<ItemInventario>>({ items: [], page: 1, limit: 10, total: 0, totalPages: 1 });
+    const [pagina, setPagina] = useState(1);
+    const [limite, setLimite] = useState(10);
     const [categorias, setCategorias] = useState<CategoriaOpcion[]>([]);
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState('');
@@ -651,11 +656,11 @@ export default function InventarioTab() {
 
     useEffect(() => {
         let activo = true;
-        Promise.all([listarInventario(), listarCategorias()])
-            .then(([inventario, cats]) => {
+        listarInventarioPagina(pagina, limite, { search: busqueda, categoria: categoriaFiltro, estado: estadoFiltro })
+            .then((inventario) => {
                 if (!activo) return;
-                setItems(inventario);
-                setCategorias(cats);
+                setPaginaInventario(inventario);
+                setItems(inventario.items);
             })
             .catch(() => {
                 if (activo) setError('No se pudo cargar el inventario. Revisa tu conexión.');
@@ -666,19 +671,29 @@ export default function InventarioTab() {
         return () => {
             activo = false;
         };
+    }, [pagina, limite, busqueda, categoriaFiltro, estadoFiltro]);
+
+    useEffect(() => {
+        listarCategorias().then(setCategorias).catch(() => setError('No se pudieron cargar las categorías.'));
     }, []);
 
     const recargar = async () => {
         setError('');
         try {
-            const inventario = await listarInventario();
-            setItems(inventario);
+            const inventario = await listarInventarioPagina(pagina, limite, { search: busqueda, categoria: categoriaFiltro, estado: estadoFiltro });
+            setPaginaInventario(inventario);
+            setItems(inventario.items);
             setDetalle((actualDetalle) => actualDetalle?.length
-                ? inventario.filter((item) => item.codigoProducto === actualDetalle[0].codigoProducto)
+                ? inventario.items.filter((item) => item.codigoProducto === actualDetalle[0].codigoProducto)
                 : null);
         } catch {
             setError('No se pudo refrescar el inventario.');
         }
+    };
+
+    const cambiarFiltro = (setter: (value: string) => void, value: string) => {
+        setter(value);
+        setPagina(1);
     };
 
     const abrirModal = (tipo: 'stock' | 'producto' | 'variante', item?: ItemInventario) => {
@@ -779,7 +794,7 @@ export default function InventarioTab() {
             && (!categoriaFiltro || producto.categoria === categoriaFiltro)
             && (!estadoFiltro || estado === estadoFiltro);
     });
-    const variantesCriticas = items.filter((item) => item.stock > 0 && item.estado === 'CRITICO').length;
+    const variantesCriticas = paginaInventario.summary?.variantesCriticas ?? items.filter((item) => item.stock > 0 && item.estado === 'CRITICO').length;
     const varianteDetalle = detalle?.find((item) => item.sku === detalleSkuSeleccionado) ?? detalle?.[0] ?? null;
     const stockDetalle = varianteDetalle?.stock ?? 0;
     const inicialDetalle = varianteDetalle?.inicial ?? 0;
@@ -788,8 +803,8 @@ export default function InventarioTab() {
     const ingresosVentaDetalle = varianteDetalle?.ingresoVenta ?? 0;
     const ingresosTacDetalle = varianteDetalle?.ingresoTac ?? 0;
     const porcentajeStockDetalle = inicialDetalle > 0 ? Math.min(stockDetalle / inicialDetalle * 100, 100) : 0;
-    const stockTotal = items.reduce((total, item) => total + item.stock, 0);
-    const valorInventario = items.reduce((total, item) => total + item.costoAdquisicion * item.stock, 0);
+    const stockTotal = paginaInventario.summary?.stockTotal ?? items.reduce((total, item) => total + item.stock, 0);
+    const valorInventario = paginaInventario.summary?.valorInventario ?? items.reduce((total, item) => total + item.costoAdquisicion * item.stock, 0);
     const alternarExpandido = (codigo: string) => setExpandidos((actuales) => {
         const siguientes = new Set(actuales);
         if (siguientes.has(codigo)) siguientes.delete(codigo);
@@ -972,11 +987,11 @@ export default function InventarioTab() {
             </section>
 
             <section aria-label="Herramientas de inventario" className="flex flex-wrap items-center gap-2">
-                <input aria-label="Buscar por nombre o SKU" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar producto o SKU" className={`${inputCls} min-w-[210px] flex-1 rounded-md`} />
-                <select aria-label="Filtrar por categoría" value={categoriaFiltro} onChange={(e) => setCategoriaFiltro(e.target.value)} className={`${inputCls} w-full rounded-md sm:w-auto`}>
+                <input aria-label="Buscar por nombre o SKU" value={busqueda} onChange={(e) => cambiarFiltro(setBusqueda, e.target.value)} placeholder="Buscar producto o SKU" className={`${inputCls} min-w-[210px] flex-1 rounded-md`} />
+                <select aria-label="Filtrar por categoría" value={categoriaFiltro} onChange={(e) => cambiarFiltro(setCategoriaFiltro, e.target.value)} className={`${inputCls} w-full rounded-md sm:w-auto`}>
                     <option value="">Todas las categorías</option>{categorias.map((categoria) => <option key={categoria.idCategoria} value={categoria.nombre}>{categoria.nombre}</option>)}
                 </select>
-                <select aria-label="Filtrar por estado de stock" value={estadoFiltro} onChange={(e) => setEstadoFiltro(e.target.value)} className={`${inputCls} w-full rounded-md sm:w-auto`}>
+                <select aria-label="Filtrar por estado de stock" value={estadoFiltro} onChange={(e) => cambiarFiltro(setEstadoFiltro, e.target.value)} className={`${inputCls} w-full rounded-md sm:w-auto`}>
                     <option value="">Todos los estados</option><option value="AGOTADO">Agotado</option><option value="CRITICO">Crítico</option><option value="BAJO">Bajo</option><option value="NORMAL">Normal</option>
                 </select>
                 <button type="button" className={`${botonSecundarioCls} rounded-md`} onClick={() => void manejarExportar()} disabled={exportando}>
@@ -984,7 +999,7 @@ export default function InventarioTab() {
                 </button>
                 <button type="button" className={`${botonPrimarioCls} rounded-md`} onClick={() => abrirModal('producto')}>Nuevo producto</button>
                 <button type="button" className={`${botonSecundarioCls} rounded-md`} onClick={() => void recargar()}>Refrescar</button>
-                <p aria-live="polite" className="w-full text-xs text-slate-400 sm:ml-auto sm:w-auto">{gruposFiltrados.length} {gruposFiltrados.length === 1 ? 'producto' : 'productos'}</p>
+                <p aria-live="polite" className="w-full text-xs text-slate-400 sm:ml-auto sm:w-auto">{paginaInventario.total} {paginaInventario.total === 1 ? 'producto' : 'productos'}</p>
             </section>
 
             {error && (
@@ -1173,9 +1188,10 @@ export default function InventarioTab() {
                             );
                         })}
                     </div>
-                    {gruposFiltrados.length === 0 && <p className="px-4 py-10 text-center text-sm text-slate-400">{items.length === 0 ? 'Aún no hay productos en el inventario.' : 'No hay productos que coincidan con estos filtros.'}</p>}
+                    {gruposFiltrados.length === 0 && <p className="px-4 py-10 text-center text-sm text-slate-400">{paginaInventario.total === 0 && !busqueda && !categoriaFiltro && !estadoFiltro ? 'Aún no hay productos en el inventario.' : 'No hay productos que coincidan con estos filtros.'}</p>}
                 </div>
             )}
+            {!cargando && <div className="overflow-hidden rounded-lg border border-slate-400/15 bg-slate-950/10"><PaginationControls page={paginaInventario.page} limit={paginaInventario.limit} total={paginaInventario.total} totalPages={paginaInventario.totalPages} onPageChange={setPagina} onLimitChange={(nuevoLimite) => { setPagina(1); setLimite(nuevoLimite); }} /></div>}
 
             {detalle && detalle.length > 0 && varianteDetalle && createPortal(<div className="admin-product-detail-overlay fixed inset-0 z-[140] flex justify-end" onClick={() => setDetalle(null)}>
                 <aside role="dialog" aria-modal="true" aria-label={`Detalle de ${detalle[0].nombre}`} className="admin-product-detail-panel" onClick={(e) => e.stopPropagation()}>
