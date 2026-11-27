@@ -36,9 +36,7 @@ type GoogleAuthRequest = Request & {
 const COOKIE_OPTIONS = {
   httpOnly: true,
   sameSite: 'lax' as const,
-  secure: false,
   path: '/',
-  maxAge: 24 * 60 * 60 * 1000,
 };
 
 @Controller('auth')
@@ -48,13 +46,29 @@ export class AuthController {
     private config: ConfigService,
   ) {}
 
+  private get cookieSecurityOptions() {
+    const secure =
+      this.config.get<string>('NODE_ENV') === 'production' ||
+      this.config.get<string>('COOKIE_SECURE') === 'true';
+
+    return { ...COOKIE_OPTIONS, secure };
+  }
+
+  private get cookieOptions() {
+    return { ...this.cookieSecurityOptions, maxAge: 24 * 60 * 60 * 1000 };
+  }
+
+  private get clearCookieOptions() {
+    return this.cookieSecurityOptions;
+  }
+
   @Post('register')
   async register(
     @Body() dto: RegisterDto,
     @Res({ passthrough: true }) res: Response,
   ) {
     const { access_token, usuario } = await this.authService.register(dto);
-    res.cookie('access_token', access_token, COOKIE_OPTIONS);
+    res.cookie('access_token', access_token, this.cookieOptions);
     return { usuario };
   }
 
@@ -64,13 +78,13 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const { access_token, usuario } = await this.authService.login(dto);
-    res.cookie('access_token', access_token, COOKIE_OPTIONS);
+    res.cookie('access_token', access_token, this.cookieOptions);
     return { usuario };
   }
 
   @Post('logout')
   logout(@Res({ passthrough: true }) res: Response) {
-    res.clearCookie('access_token', { path: '/' });
+    res.clearCookie('access_token', this.clearCookieOptions);
     return { mensaje: 'Sesión cerrada' };
   }
 
@@ -91,7 +105,7 @@ export class AuthController {
       req.user.uid,
       dto,
     );
-    res.cookie('access_token', access_token, COOKIE_OPTIONS);
+    res.cookie('access_token', access_token, this.cookieOptions);
     return { usuario };
   }
 
@@ -103,7 +117,7 @@ export class AuthController {
   @UseGuards(GoogleAuthGuard)
   async callbackGoogle(@Req() req: GoogleAuthRequest, @Res() res: Response) {
     const { access_token } = await this.authService.loginConGoogle(req.user);
-    res.cookie('access_token', access_token, COOKIE_OPTIONS);
+    res.cookie('access_token', access_token, this.cookieOptions);
     const frontendUrl = this.config.get('FRONTEND_URL');
     res.redirect(frontendUrl);
   }
