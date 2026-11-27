@@ -14,6 +14,7 @@ import {
 } from '../services/ventas.service';
 import { exportarTac } from '../services/export.service';
 import PaginationControls from '../components/PaginationControls';
+import InputCLP from '../components/InputCLP';
 import type { PaginatedResponse } from '../services/pagination';
 
 const inputCls =
@@ -443,7 +444,7 @@ export default function ControlTacTab() {
                                 </label>
                                 <label className="tac-dialog-label text-xs font-bold">
                                     Precio TAC unitario
-                                    <input className={`${inputCls} mt-1`} type="number" min="0" step="1" required disabled={Boolean(editando?.tieneVenta)} value={formulario.precioTac} onChange={(e) => setFormulario({ ...formulario, precioTac: e.target.value })} />
+                                    <InputCLP className={`${inputCls} mt-1`} required disabled={Boolean(editando?.tieneVenta)} value={formulario.precioTac} onValueChange={(precioTac) => setFormulario({ ...formulario, precioTac })} />
                                 </label>
                                 <label className="tac-dialog-label text-xs font-bold">
                                     Responsable

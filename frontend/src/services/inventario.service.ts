@@ -84,6 +84,11 @@ export async function listarCategorias(): Promise<CategoriaOpcion[]> {
     return data;
 }
 
+export async function crearCategoria(nombre: string): Promise<CategoriaOpcion> {
+    const { data } = await api.post<CategoriaOpcion>('/productos/admin/categorias', { nombre });
+    return data;
+}
+
 export async function ajustarStock(sku: string, stock: number): Promise<{ sku: string; stock: number }> {
     const { data } = await api.patch(`/productos/admin/inventario/${encodeURIComponent(sku)}/stock`, { stock });
     return data;

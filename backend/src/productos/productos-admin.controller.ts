@@ -24,6 +24,7 @@ import {
   ActualizarVarianteDto,
   AjustarStockDto,
   CrearProductoDto,
+  CrearCategoriaDto,
   VarianteDto,
 } from './dto/productos-admin.dto';
 
@@ -35,6 +36,11 @@ export class ProductosAdminController {
     private readonly productosService: ProductosService,
     private readonly imagenes: ImagenesProductoService,
   ) {}
+
+  @Post('categorias')
+  crearCategoria(@Body() dto: CrearCategoriaDto) {
+    return this.productosService.crearCategoria(dto.nombre);
+  }
 
   @Get('inventario')
   listarInventario() {

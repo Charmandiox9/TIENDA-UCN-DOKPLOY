@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Raw, Repository } from 'typeorm';
 import { Categoria } from './categoria.entity';
 import { Producto } from './producto.entity';
 import { VarianteProducto } from './variante-producto.entity';
@@ -87,6 +87,20 @@ export class ProductosService {
       idCategoria: categoria.idCategoria,
       nombre: categoria.nombre,
     }));
+  }
+
+  async crearCategoria(nombre: string) {
+    const nombreNormalizado = nombre.toLocaleLowerCase('es-CL');
+    return this.categoriaRepository.manager.transaction(async (manager) => {
+      await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`categoria:${nombreNormalizado}`]);
+      const categorias = manager.getRepository(Categoria);
+      const existente = await categorias.existsBy({
+        nombre: Raw((column) => `LOWER(${column}) = :nombre`, { nombre: nombreNormalizado }),
+      });
+      if (existente) throw new ConflictException('Ya existe una categoría con ese nombre.');
+      const categoria = await categorias.save(categorias.create({ nombre }));
+      return { idCategoria: categoria.idCategoria, nombre: categoria.nombre };
+    });
   }
 
   async listarInventario(): Promise<ItemInventario[]> {

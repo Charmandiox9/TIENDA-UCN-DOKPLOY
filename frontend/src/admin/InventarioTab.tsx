@@ -9,6 +9,7 @@ import {
         type ActualizarVariantePayload,
     actualizarProducto,
     crearProducto,
+    crearCategoria,
     listarCategorias,
     listarInventarioPagina,
     type ActualizarProductoPayload,
@@ -19,6 +20,7 @@ import {
     type VariantePayload,
 } from '../services/inventario.service';
 import PaginationControls from '../components/PaginationControls';
+import InputCLP from '../components/InputCLP';
 import type { PaginatedResponse } from '../services/pagination';
 import { exportarInventario } from '../services/export.service';
 
@@ -226,9 +228,10 @@ interface ModalProductoProps {
     onCerrar: () => void;
     onCrear: (payload: NuevoProductoPayload, imagen?: File) => Promise<void>;
     onEditar: (codigoProducto: string, payload: ActualizarProductoPayload) => Promise<void>;
+    onCategoriaCreada: (categoria: CategoriaOpcion) => void;
 }
 
-function ModalProducto({ categorias, item, onCerrar, onCrear, onEditar }: ModalProductoProps) {
+function ModalProducto({ categorias, item, onCerrar, onCrear, onEditar, onCategoriaCreada }: ModalProductoProps) {
     const esNuevo = !item;
     const [guardando, setGuardando] = useState(false);
 
@@ -246,6 +249,28 @@ function ModalProducto({ categorias, item, onCerrar, onCrear, onEditar }: ModalP
     const [errorImagen, setErrorImagen] = useState('');
     const [errorGuardar, setErrorGuardar] = useState('');
     const [arrastrando, setArrastrando] = useState(false);
+    const [nuevaCategoria, setNuevaCategoria] = useState(false);
+    const [nombreCategoria, setNombreCategoria] = useState('');
+    const [creandoCategoria, setCreandoCategoria] = useState(false);
+    const [errorCategoria, setErrorCategoria] = useState('');
+
+    const guardarCategoria = async () => {
+        if (!nombreCategoria.trim() || creandoCategoria) return;
+        setCreandoCategoria(true);
+        setErrorCategoria('');
+        try {
+            const categoria = await crearCategoria(nombreCategoria.trim());
+            onCategoriaCreada(categoria);
+            setIdCategoria(String(categoria.idCategoria));
+            setNombreCategoria('');
+            setNuevaCategoria(false);
+        } catch (error) {
+            setErrorCategoria(mensajeError(error));
+        } finally {
+            setCreandoCategoria(false);
+        }
+    };
+
     useEffect(() => {
         if (!imagen) return;
         const url = URL.createObjectURL(imagen);
@@ -291,7 +316,7 @@ function ModalProducto({ categorias, item, onCerrar, onCrear, onEditar }: ModalP
                 !esNumeroValido(stockMinimo)));
 
     const guardar = async () => {
-        if (invalido || guardando || errorImagen) return;
+        if (invalido || guardando || errorImagen || nuevaCategoria) return;
         setErrorGuardar('');
         setGuardando(true);
         try {
@@ -335,7 +360,7 @@ function ModalProducto({ categorias, item, onCerrar, onCrear, onEditar }: ModalP
     };
 
     return (
-        <Modal amplio titulo={esNuevo ? 'Nuevo producto' : `Editar ${item.codigoProducto}`} onCerrar={() => { if (!guardando) onCerrar(); }}>
+        <Modal amplio titulo={esNuevo ? 'Nuevo producto' : `Editar ${item.codigoProducto}`} onCerrar={() => { if (!guardando && !creandoCategoria) onCerrar(); }}>
             <form
                 className="flex min-h-0 flex-col"
                 onSubmit={(e) => {
@@ -368,9 +393,23 @@ function ModalProducto({ categorias, item, onCerrar, onCrear, onEditar }: ModalP
                                     </option>
                                 ))}
                             </select>
+                            <button type="button" className={`${botonSecundarioCls} shrink-0`} aria-expanded={nuevaCategoria} disabled={guardando || creandoCategoria} onClick={() => { setNuevaCategoria(!nuevaCategoria); setErrorCategoria(''); }}>Nueva categoría</button>
                             </div>
                         </div>
                     </div>
+                {nuevaCategoria && (
+                    <div className="rounded-xl border border-[var(--border)] p-3">
+                        <label className={labelCls} htmlFor="nueva-categoria-producto">Nombre de la categoría</label>
+                        <div className="flex gap-2">
+                            <input id="nueva-categoria-producto" className={inputCls} maxLength={50} value={nombreCategoria} disabled={creandoCategoria}
+                                onChange={(e) => setNombreCategoria(e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void guardarCategoria(); } }} />
+                            <button type="button" className={botonSecundarioCls} disabled={creandoCategoria || !nombreCategoria.trim()} onClick={() => void guardarCategoria()}>{creandoCategoria ? 'Creando…' : 'Crear'}</button>
+                        </div>
+                        {errorCategoria && <p role="alert" className="vcm-alert mt-2">{errorCategoria}</p>}
+                    </div>
+                )}
+
                 <div>
                     <label htmlFor="nombre" className={labelCls}>
                         Nombre *
@@ -383,19 +422,19 @@ function ModalProducto({ categorias, item, onCerrar, onCrear, onEditar }: ModalP
                         <label htmlFor="costoAdquisicion" className={labelCls}>
                             Costo adquisición *
                         </label>
-                        <input id="costoAdquisicion" type="number" min={0} className={inputCls} value={costoAdquisicion} onChange={(e) => setCostoAdquisicion(e.target.value)} />
+                        <InputCLP id="costoAdquisicion" className={inputCls} value={costoAdquisicion} onValueChange={setCostoAdquisicion} required />
                     </div>
                     <div>
                         <label htmlFor="precioVenta" className={labelCls}>
                             Precio venta *
                         </label>
-                        <input id="precioVenta" type="number" min={0} className={inputCls} value={precioVenta} onChange={(e) => setPrecioVenta(e.target.value)} />
+                        <InputCLP id="precioVenta" className={inputCls} value={precioVenta} onValueChange={setPrecioVenta} required />
                     </div>
                     <div>
                         <label htmlFor="precioTac" className={labelCls}>
                             Precio TAC
                         </label>
-                        <input id="precioTac" type="number" min={0} className={inputCls} value={precioTac} onChange={(e) => setPrecioTac(e.target.value)} />
+                        <InputCLP id="precioTac" className={inputCls} value={precioTac} onValueChange={setPrecioTac} />
                     </div>
                 </div>
 
@@ -511,10 +550,10 @@ function ModalProducto({ categorias, item, onCerrar, onCrear, onEditar }: ModalP
                 </div>
 
                 <div className="flex shrink-0 justify-end gap-2 border-t border-[var(--border)] px-5 py-3 sm:px-7">
-                    <button type="button" className={botonSecundarioCls} onClick={onCerrar} disabled={guardando}>
+                    <button type="button" className={botonSecundarioCls} onClick={onCerrar} disabled={guardando || creandoCategoria}>
                         Cancelar
                     </button>
-                    <button type="submit" className={botonPrimarioCls} disabled={invalido || guardando || Boolean(errorImagen)}>
+                    <button type="submit" className={botonPrimarioCls} disabled={invalido || guardando || nuevaCategoria || Boolean(errorImagen)}>
                         {guardando ? 'Guardando...' : esNuevo ? 'Crear producto' : 'Guardar cambios'}
                     </button>
                 </div>
@@ -1333,6 +1372,7 @@ export default function InventarioTab() {
             {modal === 'producto' && (
                 <ModalProducto
                     categorias={categorias}
+                    onCategoriaCreada={(categoria) => setCategorias((actuales) => [...actuales.filter((actual) => actual.idCategoria !== categoria.idCategoria), categoria].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es-CL')))}
                     item={seleccion}
                     onCerrar={() => setModal(null)}
                     onCrear={guardarProductoNuevo}
