@@ -79,6 +79,14 @@ La aplicación se sirve en `http://localhost`. Nginx enruta las solicitudes de `
 
 ## Variables por servicio en Dokploy
 
+### Imágenes de productos con MinIO
+
+En el inventario de administración, el formulario **Nuevo producto** permite elegir o arrastrar una imagen JPG, PNG o WebP de hasta 5 MB. El backend guarda el archivo en MinIO y registra su URL en PostgreSQL. El bucket permanece privado y el catálogo obtiene las imágenes desde `/api/productos/imagenes/…`.
+
+- **Kiri / Compose:** incorpora las variables `MINIO_*` de `.env.example` en tu `.env` y usa un secreto propio. Compose construye MinIO Community a partir del código fuente, lo levanta en la red interna y conserva los archivos en el volumen `minio_data`. El backend crea el bucket al subir la primera imagen.
+- **Dokploy:** crea un servicio MinIO separado con contexto `minio` y su Dockerfile, en la misma red privada, con puerto interno `9000` y un volumen persistente en `/data`. Configura `MINIO_ROOT_USER` y `MINIO_ROOT_PASSWORD` en MinIO. Crea el bucket privado `productos` y asigna al backend credenciales propias con permisos `s3:GetObject`, `s3:PutObject` y `s3:DeleteObject` sobre `productos/*`.
+- **Backend en Dokploy:** configura `MINIO_ENDPOINT=http://<dns-interno-minio>:9000`, `MINIO_BUCKET=productos`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` y `MINIO_CREATE_BUCKET=false`. El proxy público debe aceptar al menos 6 MB en `POST /api/productos/admin/inventario/con-imagen` y mantener el enrutamiento existente de `/api/*`.
+
 - **PostgreSQL:** `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`; conserva su volumen persistente y no publiques el puerto en Internet.
 - **Backend:** `NODE_ENV=production`, `BACKEND_PORT=3000`, `DB_HOST`, `DB_PORT=5432`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `COOKIE_SECURE=true`, `CORS_ORIGIN`, `FRONTEND_URL`, `ANALITICA_URL` y `ADMIN_EMAILS`. Agrega `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y `GOOGLE_CALLBACK_URL` solo si habilitas OAuth.
 - **Frontend:** no requiere variables adicionales si comparte dominio con el backend; su URL de API predeterminada es `/api`.

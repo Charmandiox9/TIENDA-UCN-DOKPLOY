@@ -151,9 +151,10 @@ interface ModalProps {
     titulo: string;
     onCerrar: () => void;
     children: ReactNode;
+    amplio?: boolean;
 }
 
-function Modal({ titulo, onCerrar, children }: ModalProps) {
+function Modal({ titulo, onCerrar, children, amplio = false }: ModalProps) {
     return createPortal(
         <div
             className="fixed inset-0 z-[150] grid place-items-center overflow-y-auto bg-slate-950/65 p-4 backdrop-blur-md"
@@ -163,14 +164,14 @@ function Modal({ titulo, onCerrar, children }: ModalProps) {
                 role="dialog"
                 aria-modal="true"
                 aria-label={titulo}
-                className="theme-dark-surface my-auto max-h-[min(90vh,720px)] w-full max-w-md overflow-y-auto rounded-[28px] border border-slate-400/25 bg-slate-900 p-7 shadow-[0_24px_80px_rgba(0,0,0,0.35)] ring-1 ring-white/10 max-[480px]:rounded-2xl max-[480px]:p-5"
+                className={`theme-dark-surface my-auto flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl ${amplio ? 'max-w-3xl' : 'max-w-md'}`}
                 onClick={(e) => e.stopPropagation()}
             >
-                <div className="mb-5 flex items-center gap-3">
-                    <span className="h-8 w-1.5 rounded-full bg-gradient-to-b from-violet-500 to-cyan-400" aria-hidden="true" />
-                    <h2 className="text-xl font-extrabold tracking-tight text-slate-100">{titulo}</h2>
+                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-4 sm:px-7">
+                    <h2 className="text-lg font-extrabold tracking-tight text-[var(--text)]">{titulo}</h2>
+                    <button type="button" className={botonSecundarioCls} onClick={onCerrar} aria-label="Cerrar formulario">Cerrar</button>
                 </div>
-                {children}
+                {amplio ? children : <div className="min-h-0 overflow-y-auto px-5 pb-5 sm:px-7 sm:pb-7">{children}</div>}
             </div>
         </div>,
         document.body,
@@ -223,7 +224,7 @@ interface ModalProductoProps {
     categorias: CategoriaOpcion[];
     item: ItemInventario | null;
     onCerrar: () => void;
-    onCrear: (payload: NuevoProductoPayload) => Promise<void>;
+    onCrear: (payload: NuevoProductoPayload, imagen?: File) => Promise<void>;
     onEditar: (codigoProducto: string, payload: ActualizarProductoPayload) => Promise<void>;
 }
 
@@ -240,6 +241,29 @@ function ModalProducto({ categorias, item, onCerrar, onCrear, onEditar }: ModalP
     const [marca, setMarca] = useState(item?.marca ?? '');
     const [descripcion, setDescripcion] = useState(item?.descripcion ?? '');
     const [imagenUrl, setImagenUrl] = useState(item?.imagenUrlProducto ?? '');
+    const [imagen, setImagen] = useState<File>();
+    const [preview, setPreview] = useState('');
+    const [errorImagen, setErrorImagen] = useState('');
+    const [errorGuardar, setErrorGuardar] = useState('');
+    const [arrastrando, setArrastrando] = useState(false);
+    useEffect(() => {
+        if (!imagen) return;
+        const url = URL.createObjectURL(imagen);
+        setPreview(url);
+        return () => URL.revokeObjectURL(url);
+    }, [imagen]);
+
+    const seleccionarImagen = (archivo?: File) => {
+        if (!archivo || guardando) return;
+        setImagen(undefined);
+        setPreview('');
+        if (!/\.(jpe?g|png|webp)$/i.test(archivo.name) || !archivo.size || archivo.size > 5 * 1024 * 1024) {
+            setErrorImagen('Elige una imagen JPG, PNG o WebP de hasta 5 MB.');
+            return;
+        }
+        setErrorImagen('');
+        setImagen(archivo);
+    };
     const [activo, setActivo] = useState(item?.activo ?? true);
 
     const [codigoProducto, setCodigoProducto] = useState('');
@@ -267,6 +291,8 @@ function ModalProducto({ categorias, item, onCerrar, onCrear, onEditar }: ModalP
                 !esNumeroValido(stockMinimo)));
 
     const guardar = async () => {
+        if (invalido || guardando || errorImagen) return;
+        setErrorGuardar('');
         setGuardando(true);
         try {
             if (esNuevo) {
@@ -279,7 +305,6 @@ function ModalProducto({ categorias, item, onCerrar, onCrear, onEditar }: ModalP
                     costoAdquisicion: Number(costoAdquisicion),
                     precioVenta: Number(precioVenta),
                     precioTac: precioTac.trim() === '' ? undefined : Number(precioTac),
-                    imagenUrl: imagenUrl.trim() || undefined,
                     activo: true,
                     variante: {
                         talla: usaTallas ? talla.trim() : 'unica',
@@ -288,7 +313,7 @@ function ModalProducto({ categorias, item, onCerrar, onCrear, onEditar }: ModalP
                         stock: Number(stock),
                         stockMinimo: Number(stockMinimo),
                     },
-                });
+                }, imagen);
             } else {
                 await onEditar(item.codigoProducto, {
                     idCategoria: Number(idCategoria),
@@ -302,33 +327,38 @@ function ModalProducto({ categorias, item, onCerrar, onCrear, onEditar }: ModalP
                     activo,
                 });
             }
+        } catch (error) {
+            setErrorGuardar(mensajeError(error));
         } finally {
             setGuardando(false);
         }
     };
 
     return (
-        <Modal titulo={esNuevo ? 'Nuevo producto' : `Editar ${item.codigoProducto}`} onCerrar={onCerrar}>
+        <Modal amplio titulo={esNuevo ? 'Nuevo producto' : `Editar ${item.codigoProducto}`} onCerrar={() => { if (!guardando) onCerrar(); }}>
             <form
-                className="mt-4 space-y-4"
+                className="flex min-h-0 flex-col"
                 onSubmit={(e) => {
                     e.preventDefault();
                     void guardar();
                 }}
             >
-                {esNuevo && (
-                    <div className="grid gap-4 sm:grid-cols-2">
+                <div className="min-h-0 space-y-5 overflow-y-auto overscroll-contain px-5 py-5 sm:px-7">
+                    <div className="grid items-start gap-4 sm:grid-cols-2">
+                        {esNuevo && (
                         <div>
                             <label htmlFor="codigoProducto" className={labelCls}>
                                 Código *
                             </label>
                             <input id="codigoProducto" className={inputCls} value={codigoProducto} placeholder="EJ: TSH001" onChange={(e) => setCodigoProducto(e.target.value)} />
                         </div>
+                        )}
                         <div>
                             <label htmlFor="categoria" className={labelCls}>
                                 Categoría *
                             </label>
-                            <select id="categoria" className={inputCls} value={idCategoria} onChange={(e) => setIdCategoria(e.target.value)}>
+                            <div className="flex items-center gap-2">
+                            <select id="categoria" className={`${inputCls} min-w-0`} value={idCategoria} onChange={(e) => setIdCategoria(e.target.value)}>
                                 <option value="" disabled>
                                     Selecciona una categoría
                                 </option>
@@ -338,24 +368,9 @@ function ModalProducto({ categorias, item, onCerrar, onCrear, onEditar }: ModalP
                                     </option>
                                 ))}
                             </select>
+                            </div>
                         </div>
                     </div>
-                )}
-                {!esNuevo && (
-                    <div>
-                        <label htmlFor="categoria" className={labelCls}>
-                            Categoría *
-                        </label>
-                        <select id="categoria" className={inputCls} value={idCategoria} onChange={(e) => setIdCategoria(e.target.value)}>
-                            {categorias.map((c) => (
-                                <option key={c.idCategoria} value={c.idCategoria}>
-                                    {c.nombre}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                )}
-
                 <div>
                     <label htmlFor="nombre" className={labelCls}>
                         Nombre *
@@ -363,7 +378,7 @@ function ModalProducto({ categorias, item, onCerrar, onCrear, onEditar }: ModalP
                     <input id="nombre" className={inputCls} value={nombre} onChange={(e) => setNombre(e.target.value)} />
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid grid-cols-2 items-end gap-4 sm:grid-cols-3">
                     <div>
                         <label htmlFor="costoAdquisicion" className={labelCls}>
                             Costo adquisición *
@@ -391,12 +406,51 @@ function ModalProducto({ categorias, item, onCerrar, onCrear, onEditar }: ModalP
                         </label>
                         <input id="marca" className={inputCls} value={marca} onChange={(e) => setMarca(e.target.value)} />
                     </div>
-                    <div>
-                        <label htmlFor="imagenUrl" className={labelCls}>
-                            URL imagen
-                        </label>
-                        <input id="imagenUrl" className={inputCls} value={imagenUrl} onChange={(e) => setImagenUrl(e.target.value)} />
-                    </div>
+                    {esNuevo ? (
+                        <div className="sm:col-span-2">
+                            <p className={labelCls}>Imagen del producto</p>
+                            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border)] p-3">
+                            <label
+                                className={`order-first min-w-[12rem] flex-1 cursor-pointer rounded-lg border border-dashed p-3 text-sm focus-within:ring-2 focus-within:ring-[var(--primary)] ${arrastrando ? 'border-[var(--primary)] bg-[var(--primary-soft)]' : 'border-[var(--border)]'}`}
+                                onDragOver={(event) => { event.preventDefault(); setArrastrando(true); }}
+                                onDragLeave={() => setArrastrando(false)}
+                                onDrop={(event) => {
+                                    event.preventDefault();
+                                    setArrastrando(false);
+                                    if (event.dataTransfer.files.length === 1) seleccionarImagen(event.dataTransfer.files[0]);
+                                    else if (event.dataTransfer.files.length > 1) setErrorImagen('Selecciona una sola imagen.');
+                                }}
+                            >
+                                <span className="block font-semibold">Elige o arrastra una imagen</span>
+                                <span className="block text-xs text-[var(--text-soft)]">JPG, PNG o WebP · hasta 5 MB</span>
+                                <input
+                                    className="sr-only"
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    disabled={guardando}
+                                    onChange={(event) => {
+                                        seleccionarImagen(event.target.files?.[0]);
+                                        event.target.value = '';
+                                    }}
+                                />
+                            </label>
+                            {imagen && preview && <img src={preview} alt="Vista previa del producto" className="size-16 rounded-lg border border-[var(--border)] object-contain sm:size-20" />}
+                            {(imagen || errorImagen) && (
+                                <button type="button" className={botonSecundarioCls} disabled={guardando} onClick={() => {
+                                    setImagen(undefined);
+                                    setPreview('');
+                                    setErrorImagen('');
+                                }}>Quitar imagen</button>
+                            )}
+                            </div>
+                            {errorImagen && <p role="alert" className="vcm-alert mt-2">{errorImagen}</p>}
+                        </div>
+                    ) : (
+                        <div>
+                            <label htmlFor="imagenUrl" className={labelCls}>URL imagen</label>
+                            <input id="imagenUrl" className={inputCls} value={imagenUrl} onChange={(e) => setImagenUrl(e.target.value)} />
+                        </div>
+                    )}
                 </div>
 
                 <div>
@@ -453,11 +507,14 @@ function ModalProducto({ categorias, item, onCerrar, onCrear, onEditar }: ModalP
                     </label>
                 )}
 
-                <div className="flex justify-end gap-2 pt-2">
-                    <button type="button" className={botonSecundarioCls} onClick={onCerrar}>
+                {errorGuardar && <p role="alert" className="vcm-alert">{errorGuardar}</p>}
+                </div>
+
+                <div className="flex shrink-0 justify-end gap-2 border-t border-[var(--border)] px-5 py-3 sm:px-7">
+                    <button type="button" className={botonSecundarioCls} onClick={onCerrar} disabled={guardando}>
                         Cancelar
                     </button>
-                    <button type="submit" className={botonPrimarioCls} disabled={invalido || guardando}>
+                    <button type="submit" className={botonPrimarioCls} disabled={invalido || guardando || Boolean(errorImagen)}>
                         {guardando ? 'Guardando...' : esNuevo ? 'Crear producto' : 'Guardar cambios'}
                     </button>
                 </div>
@@ -727,16 +784,12 @@ export default function InventarioTab() {
         }
     };
 
-    const guardarProductoNuevo = async (payload: NuevoProductoPayload) => {
+    const guardarProductoNuevo = async (payload: NuevoProductoPayload, imagen?: File) => {
         setError('');
-        try {
-            await crearProducto(payload);
-            setModal(null);
-            await recargar();
-            anunciarExito(`Producto ${payload.codigoProducto} creado.`);
-        } catch (e) {
-            setError(mensajeError(e));
-        }
+        await crearProducto(payload, imagen);
+        setModal(null);
+        await recargar();
+        anunciarExito(`Producto ${payload.codigoProducto} creado.`);
     };
 
     const guardarProductoEditado = async (codigoProducto: string, payload: ActualizarProductoPayload) => {

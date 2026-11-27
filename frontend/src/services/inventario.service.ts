@@ -89,7 +89,14 @@ export async function ajustarStock(sku: string, stock: number): Promise<{ sku: s
     return data;
 }
 
-export async function crearProducto(payload: NuevoProductoPayload): Promise<{ codigoProducto: string; nombre: string }> {
+export async function crearProducto(payload: NuevoProductoPayload, imagen?: File): Promise<{ codigoProducto: string; nombre: string }> {
+    if (imagen) {
+        const formulario = new FormData();
+        formulario.set('producto', JSON.stringify(payload));
+        formulario.set('imagen', imagen);
+        const { data } = await api.post('/productos/admin/inventario/con-imagen', formulario);
+        return data;
+    }
     const { data } = await api.post('/productos/admin/inventario', payload);
     return data;
 }

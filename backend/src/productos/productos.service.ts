@@ -260,8 +260,10 @@ export class ProductosService {
       throw new ConflictException(`Ya existe una variante con SKU ${sku}`);
     }
 
-    const producto = await this.productoRepository.save(
-      this.productoRepository.create({
+    return this.productoRepository.manager.transaction(async (manager) => {
+      const productos = manager.getRepository(Producto);
+      const variantes = manager.getRepository(VarianteProducto);
+      const producto = await productos.save(productos.create({
         codigoProducto,
         categoria,
         nombre: dto.nombre.trim(),
@@ -272,21 +274,19 @@ export class ProductosService {
         precioTac: dto.precioTac ?? null,
         imagenUrl: dto.imagenUrl?.trim() || null,
         activo: dto.activo ?? true,
-      }),
-    );
+      }));
 
-    await this.varianteRepository.save(
-      this.varianteRepository.create({
+      await variantes.save(variantes.create({
         producto,
         talla: dto.variante.talla.trim() || 'unica',
         color: dto.variante.color?.trim() || null,
         sku,
         stock: dto.variante.stock,
         stockMinimo: dto.variante.stockMinimo,
-      }),
-    );
+      }));
 
-    return { codigoProducto: producto.codigoProducto, nombre: producto.nombre };
+      return { codigoProducto: producto.codigoProducto, nombre: producto.nombre };
+    });
   }
 
   async actualizarProducto(codigoProducto: string, dto: ActualizarProductoDto) {

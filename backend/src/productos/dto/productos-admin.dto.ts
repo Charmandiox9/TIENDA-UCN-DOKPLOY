@@ -1,8 +1,10 @@
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsDefined,
   IsInt,
   IsOptional,
+  IsObject,
   IsString,
   MaxLength,
   Min,
@@ -83,6 +85,8 @@ export class CrearProductoDto {
   @IsBoolean()
   activo?: boolean;
 
+  @IsDefined()
+  @IsObject()
   @ValidateNested()
   @Type(() => VarianteDto)
   variante!: VarianteDto;
