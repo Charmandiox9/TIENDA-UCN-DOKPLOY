@@ -29,3 +29,15 @@ export async function eliminarUsuario(uid: number): Promise<{ uid: number; elimi
     const { data } = await api.delete<{ uid: number; eliminado: boolean }>(`/auth/admin/usuarios/${uid}`);
     return data;
 }
+
+export interface ResultadoPrecarga {
+    estado: 'pendiente' | 'actualizado';
+    email: string;
+    esAdmin: boolean;
+    codigoActivacion?: string;
+}
+
+export async function precargarUsuario(email: string, esAdmin: boolean): Promise<ResultadoPrecarga> {
+    const { data } = await api.post<ResultadoPrecarga>('/auth/admin/usuarios/precarga', { email, esAdmin });
+    return data;
+}

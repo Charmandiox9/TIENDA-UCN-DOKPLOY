@@ -17,6 +17,12 @@ CREATE TABLE IF NOT EXISTS usuarios (
     fecha_registro TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS roles_pendientes (
+    email VARCHAR(100) PRIMARY KEY,
+    es_admin BOOLEAN NOT NULL,
+    codigo_hash VARCHAR(64)
+);
+
 CREATE TABLE IF NOT EXISTS productos (
     codigo_producto VARCHAR(15) PRIMARY KEY,
     id_categoria INTEGER NOT NULL REFERENCES categorias(id_categoria),

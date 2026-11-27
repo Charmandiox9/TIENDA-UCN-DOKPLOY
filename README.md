@@ -97,6 +97,12 @@ Los nombres DNS internos dependen de cómo se creen y conecten los servicios en 
 
 ## Desarrollo y validación
 
+### Precarga de usuarios
+
+En **Admin → Usuarios → Precargar usuario**, indica el correo y el rol. Si la cuenta existe, el rol cambia inmediatamente. Si todavía no existe, se aplica al registrarse. Para una precarga de administrador con contraseña, copia y comparte en privado el código de un solo uso. Con Google se requiere el correo verificado.
+
+En una instalación nueva sin administradores y sin Google, configura el correo inicial en `ADMIN_EMAILS` y un secreto aleatorio de hasta 48 caracteres en `ADMIN_BOOTSTRAP_CODE`. Úsalo al registrar esa cuenta y retira el secreto del entorno cuando termine el alta. El backend crea la tabla `roles_pendientes` al iniciar. Si el usuario de PostgreSQL del backend carece de permisos de creación, aplica previamente la sentencia correspondiente de `docs/DB.sql`.
+
 El frontend y el backend se pueden ejecutar por separado desde sus directorios, después de instalar sus dependencias:
 
 ```bash

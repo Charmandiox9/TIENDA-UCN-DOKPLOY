@@ -26,6 +26,7 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { RolesGuard } from './guards/roles.guard';
 import { Roles } from './decorators/roles.decorator';
 import { AdminRolDto } from './dto/admin-rol.dto';
+import { PrecargarUsuarioDto } from './dto/precargar-usuario.dto';
 
 type AuthRequest = Request & {
   user: { uid: number; email: string; esAdmin: boolean };
@@ -138,6 +139,13 @@ export class AuthController {
     @Query('limit') limit?: string,
   ) {
     return this.authService.listarUsuariosPaginado(page, limit);
+  }
+
+  @Post('admin/usuarios/precarga')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin')
+  precargarUsuario(@Req() req: AuthRequest, @Body() dto: PrecargarUsuarioDto) {
+    return this.authService.precargarUsuario(req.user.uid, dto.email, dto.esAdmin);
   }
 
   @Patch('admin/usuarios/:uid/rol')

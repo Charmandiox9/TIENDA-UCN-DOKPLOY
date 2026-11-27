@@ -12,6 +12,7 @@ import VentasTab from './VentasTab';
 import ControlTacTab from './ControlTacTab';
 import { exportarTodo, exportarUsuarios } from '../services/export.service';
 import ReservasPanel from '../reservas/ReservasPanel';
+import PrecargarUsuarioModal from './PrecargarUsuarioModal';
 
 interface AdminPanelProps {
     tema: 'dark' | 'light';
@@ -78,6 +79,7 @@ export default function AdminPanel({ tema, onToggleTema, usuario }: AdminPanelPr
     const [cambiandoUid, setCambiandoUid] = useState<number | null>(null);
     const [exportandoTodo, setExportandoTodo] = useState(false);
     const [exportandoUsuarios, setExportandoUsuarios] = useState(false);
+    const [precargaAbierta, setPrecargaAbierta] = useState(false);
 
     const manejarExportarTodo = async () => {
         try {
@@ -224,7 +226,10 @@ export default function AdminPanel({ tema, onToggleTema, usuario }: AdminPanelPr
 
                         {tab === 'usuarios' && (
                             <>
-                                <div className="mt-6 flex justify-end">
+                                <div className="mt-6 flex flex-wrap justify-end gap-2">
+                                    <button type="button" className="vcm-btn vcm-btn--primary vcm-btn--sm" onClick={() => setPrecargaAbierta(true)}>
+                                        Precargar usuario
+                                    </button>
                                     <button
                                         type="button"
                                         className="vcm-btn vcm-btn--surface vcm-btn--sm"
@@ -234,6 +239,19 @@ export default function AdminPanel({ tema, onToggleTema, usuario }: AdminPanelPr
                                         {exportandoUsuarios ? 'Exportando...' : 'Exportar Excel'}
                                     </button>
                                 </div>
+                                {precargaAbierta && (
+                                    <PrecargarUsuarioModal
+                                        onCerrar={() => setPrecargaAbierta(false)}
+                                        onGuardar={(resultado) => {
+                                            if (resultado.estado === 'actualizado') {
+                                                setUsuarios((actuales) => actuales.map((cuenta) =>
+                                                    cuenta.email.toLowerCase() === resultado.email ? { ...cuenta, esAdmin: resultado.esAdmin } : cuenta,
+                                                ));
+                                            }
+                                        }}
+                                    />
+                                )}
+
                                 {cargando ? (
                                     <div className="vcm-spinner mt-8">Cargando usuarios...</div>
                                 ) : (
