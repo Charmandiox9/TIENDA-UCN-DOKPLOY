@@ -5,6 +5,7 @@ RUN npm ci
 COPY . .
 ENV NODE_OPTIONS="--max-old-space-size=4096"
 ENV CI=true
+ARG VITE_PUBLIC_URL
 RUN npm run build
 
 FROM nginx:alpine

@@ -62,12 +62,22 @@ services:
         condition: service_healthy
       minio:
         condition: service_started
+    networks:
+      default:
+        aliases:
+          - tienda-ucn-api
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Containerfile
+      args:
+        VITE_PUBLIC_URL: ${FRONTEND_URL:?Configura FRONTEND_URL}
     restart: unless-stopped
+    networks:
+      default:
+        aliases:
+          - tienda-ucn-web
 
   analitica:
     build:
@@ -88,6 +98,9 @@ services:
     build:
       context: ./nginx
       target: production
+      args:
+        FRONTEND_HOST: tienda-ucn-web
+        BACKEND_HOST: tienda-ucn-api
     restart: unless-stopped
     depends_on:
       - frontend
